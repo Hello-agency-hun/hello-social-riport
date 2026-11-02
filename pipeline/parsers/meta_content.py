@@ -4,7 +4,7 @@ from pipeline.tabular import read_table_rows
 from pipeline.values import number, export_day
 from pipeline.post_details import import_details
 
-REQUIRED = ["Bejegyzésazonosító", "Elérés", "Megtekintések", "Állandó hivatkozás"]
+REQUIRED = ["Bejegyzésazonosító", "Megtekintések", "Állandó hivatkozás"]
 
 
 def _channel(permalink: str) -> str:
@@ -33,6 +33,9 @@ def parse(path) -> ParsedSource:
         hints.setdefault("page_id", row.get("Oldalazonosító", "").strip())
         hints.setdefault("page_name", row.get("Oldal neve", "").strip())
 
+        details = import_details(row, f'{path.name}, {index}. sor')
+        reach = None if "reach" in details.get("missing_totals", []) else numeric("Elérés")
+
         posts.append(
             Post(
                 channel=_channel(permalink),
@@ -46,7 +49,7 @@ def parse(path) -> ParsedSource:
                 caption=(row.get("Cím") or row.get("Leírás") or "").strip(),
                 permalink=permalink,
                 post_type=row.get("Bejegyzés típusa", "").strip(),
-                reach=numeric("Elérés"),
+                reach=reach,
                 views=numeric("Megtekintések"),
                 # A Facebook exportjában `Reakciók`, az Instagraméban
                 # `Kedvelések` — utóbbiban `Reakciók` oszlop nincs is. Amíg
@@ -62,7 +65,7 @@ def parse(path) -> ParsedSource:
                 clicks=numeric("Összes kattintás"),
                 link_clicks=numeric("Hivatkozáskattintások"),
                 organic_measured=True,
-                details=import_details(row, f'{path.name}, {index}. sor'),
+                details=details,
             )
         )
 

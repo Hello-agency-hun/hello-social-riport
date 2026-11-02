@@ -158,3 +158,36 @@ def test_facebook_export_has_no_saves(tmp_path):
         encoding="utf-8",
     )
     assert parse(csv_path).payload[0].saves is None
+
+
+def test_missing_post_reach_preserves_measured_metrics_and_editable_cell(tmp_path):
+    from dataclasses import asdict
+    from pipeline import kpi, performance
+    from pipeline.post_details import card
+    from pipeline.render import _essentials_posts
+
+    path = tmp_path / 'content.csv'
+    path.write_text('Bejegyzésazonosító,Oldalazonosító,Cím,Közzététel időpontja,Állandó hivatkozás,Megtekintések,Reakciók,Hozzászólások,Megosztások\n'
+                    '1,99,Teszt,10/01/2026 12:00,https://facebook.com/test/posts/1,100,5,2,1\n', encoding='utf-8')
+    parsed = parse(path)
+    post = parsed.payload[0]
+    assert post.reach is None
+    assert (post.views, post.reactions, post.comments, post.shares) == (100, 5, 2, 1)
+    assert kpi.cross_channel([post])['posts_measured'] == 0
+    assert kpi.engagement_breakdown([post])['total'] == 8
+    data = asdict(post)
+    assert performance._resonance(data) is None
+    assert _essentials_posts([data]) == [data]
+    reach = next(row['all'] for row in card(data)['rows'] if row['field'] == 'reach')
+    assert reach['value'] is None and reach['editable'] and reach['source'] == 'missing'
+    assert next(row['all'] for row in card(data, {reach['key']: '42'})['rows'] if row['field'] == 'reach')['value'] == 42
+
+
+def test_blank_reach_is_unknown_and_exported_zero_is_measured(tmp_path):
+    path = tmp_path / 'content.csv'
+    path.write_text('Bejegyzésazonosító,Közzététel időpontja,Állandó hivatkozás,Megtekintések,Elérés\n'
+                    '1,10/01/2026 12:00,https://facebook.com/test/posts/1,100,\n'
+                    '2,10/01/2026 12:00,https://facebook.com/test/posts/2,100,0\n', encoding='utf-8')
+    posts = parse(path).payload
+    assert posts[0].reach is None
+    assert posts[1].reach == 0

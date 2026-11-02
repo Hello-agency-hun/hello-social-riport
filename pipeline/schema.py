@@ -53,7 +53,7 @@ class Post:
     permalink: str = ""
     post_type: str = ""
     creatives: list[str] = field(default_factory=list)
-    reach: int = 0
+    reach: int | None = 0
     views: int = 0
     reactions: int = 0
     comments: int = 0

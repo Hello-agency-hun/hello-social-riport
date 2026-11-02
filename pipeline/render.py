@@ -308,7 +308,7 @@ def render(
         if not ranked:
             # Nincs mért elérés ezen a csatornán — marad a régi sorrend, hogy
             # a boostolt posztok legalább megjelenjenek.
-            ranked = sorted(block["posts"], key=lambda post: -post["reach"])
+            ranked = sorted(block["posts"], key=lambda post: -int(post.get("reach") or 0))
         selected = (
             _essentials_posts(block["posts"])
             if essentials

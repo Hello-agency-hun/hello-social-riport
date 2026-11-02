@@ -502,7 +502,14 @@ def build(
         # mérjük ki, a riport a teljes hónapot állítja — és a következő
         # hónaphoz képest torz lesz az összehasonlítás, magyarázat nélkül.
         coverage[source.path.name] = (source.kind, parsed.period)
-        hints.update({k: v for k, v in parsed.client_hints.items() if v})
+        source_hints = {k: v for k, v in parsed.client_hints.items() if v}
+        if source.kind == "zoomsphere":
+            # Scheduler source labels can be shorter than the actual Meta page
+            # name; never overwrite a page identity exported by Meta itself.
+            for key, value in source_hints.items():
+                hints.setdefault(key, value)
+        else:
+            hints.update(source_hints)
 
     if wrong_format:
         lines = "\n".join(f"  · {name} — {what}" for name, what in wrong_format)

@@ -106,7 +106,7 @@ def cross_channel(posts: list[Post]) -> dict:
     A poszt-elérések összege szándékosan NEM havi reach — csak arányszámításra
     használjuk, és a riport is így címkézi.
     """
-    measured = [p for p in posts if p.organic_measured]
+    measured = [p for p in posts if p.organic_measured and p.reach is not None]
     boosted = [p for p in measured if p.is_boosted]
     organic = [p for p in measured if not p.is_boosted]
 
