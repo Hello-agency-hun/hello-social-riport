@@ -8,7 +8,7 @@ from typing import Callable
 
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
-from pipeline import charts, i18n, images, kpi, labels
+from pipeline import charts, i18n, images, labels
 from pipeline import manual as manual_module
 from pipeline import performance
 from pipeline.post_details import card as post_card
@@ -48,8 +48,9 @@ def _signed(value, digits: int = 0, language: str = "hu") -> str:
 
 
 # Az Essentials riport rövidebb: tíz dia, és a legjobb posztok sorrendjét nem
-# a rezonancia-index adja, hanem az interakciók száma. A kártyán mindkét szám
-# ott van — az elérés is —, hogy látszódjon, mihez képest erős a poszt.
+# a rezonancia-index adja, hanem a súlyozott interakció — eléréssel nem
+# osztva, mert a Facebook Tartalom exportjában már nincs posztszintű elérés.
+# A kártyán az elérés is ott van, hogy látszódjon, mihez képest erős a poszt.
 ESSENTIALS_POSTS = 3
 TEMPLATES_BY_VARIANT = {
     "essentials": "report-essentials.html.j2",
@@ -62,21 +63,24 @@ def _template_name(variant) -> str:
     return TEMPLATES_BY_VARIANT.get(variant or "full", "report.html.j2")
 
 
-def _interactions(post: dict) -> int:
-    return sum(int(post.get(field) or 0) for field in kpi.ENGAGEMENT_FIELDS)
-
-
 def _essentials_posts(posts: list[dict]) -> list[dict]:
-    """A három legtöbb interakciót kapott mért poszt.
+    """A három legerősebb mért poszt, súlyozott organikus interakció szerint.
 
-    Elérés szerint rangsorolni annyi volna, mint költés szerint. Az elérés
-    így is látszik a kártyán, csak nem az dönti el a sorrendet — döntetlennél
-    viszont igen.
+    Elérés szerint rangsorolni annyi volna, mint költés szerint — és a nyers
+    interakciószám ugyanebbe a hibába esik, mert a hirdetés hozta reakciót is
+    beleszámolja. Ezért az organikus bontásból számolunk, ahol a forrás
+    megadta, és a megosztás többet ér a lájknál (`performance.WEIGHTS`).
+
+    Az elérés így is látszik a kártyán, csak nem az dönti el a sorrendet —
+    döntetlennél viszont igen.
     """
     measured = [post for post in posts if post.get("organic_measured")]
     ordered = sorted(
         measured,
-        key=lambda post: (-_interactions(post), -int(post.get("reach") or 0)),
+        key=lambda post: (
+            -performance.organic_weighted_interactions(post),
+            -int(post.get("reach") or 0),
+        ),
     )
     return ordered[:ESSENTIALS_POSTS]
 

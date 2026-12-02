@@ -113,7 +113,7 @@ STRINGS = {
         "page_level": "az oldal egészéről",
         "organic_label": "organikus",
         "paid_label": "hirdetett",
-        "interactions_ranked": "Sorrend az interakciók szerint; az elérés is látszik.",
+        "interactions_ranked": "Sorrend a súlyozott interakciók szerint (megosztás, mentés, hozzászólás, reakció); ahol van organikus bontás, abból számolva.",
         "saves": "Mentés",
         "performance_vs_typical": "Teljesítmény a szokásoshoz képest",
         # módszertan
@@ -288,7 +288,7 @@ STRINGS = {
         "page_level": "page level",
         "organic_label": "organic",
         "paid_label": "boosted",
-        "interactions_ranked": "Ranked by interactions; reach is shown alongside.",
+        "interactions_ranked": "Ranked by weighted interactions (shares, saves, comments, reactions), using the organic breakdown where available.",
         "saves": "Saves",
         "performance_vs_typical": "Performance against the usual",
         "methodology": "Methodology",

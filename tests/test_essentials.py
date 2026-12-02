@@ -2,7 +2,7 @@
 
 Egy másik social media manager kérte. A számokat ugyanaz a pipeline adja —
 csak kevesebb kerül belőle a riportba, és a legjobb posztok sorrendje nem a
-rezonancia-index, hanem az interakciók száma.
+rezonancia-index, hanem a súlyozott organikus interakció.
 """
 
 from datetime import date
@@ -61,6 +61,57 @@ def test_essentials_ranks_by_interactions_not_reach():
     engaging = _post(post_id="eros", reach=200, reactions=50, comments=5)
     selected = _essentials_posts([big_reach.__dict__, engaging.__dict__])
     assert [p["post_id"] for p in selected] == ["eros", "nagy"]
+
+
+def test_essentials_ranks_by_organic_interactions_when_measured():
+    """A hirdetés hozta reakció nem tehet egy posztot a rangsor élére.
+
+    Az Arena novemberi riportjában két hirdetett Instagram-poszt állt elöl
+    ezernél több reakcióval, amelyből néhány tucat volt organikus.
+    """
+    boosted = _post(
+        post_id="hirdetett",
+        reach=30000,
+        reactions=1560,
+        shares=3,
+        details={"organic": {"reactions": 41, "shares": 3}},
+    )
+    earned = _post(post_id="szerzett", reach=18000, reactions=1087, shares=325)
+    selected = _essentials_posts([boosted.__dict__, earned.__dict__])
+    assert [p["post_id"] for p in selected] == ["szerzett", "hirdetett"]
+
+
+def test_essentials_weights_shares_above_reactions():
+    liked = _post(post_id="lajkolt", reach=5000, reactions=600, shares=5)
+    shared = _post(post_id="megosztott", reach=5000, reactions=300, shares=50)
+    selected = _essentials_posts([liked.__dict__, shared.__dict__])
+    assert [p["post_id"] for p in selected] == ["megosztott", "lajkolt"]
+
+
+def test_essentials_falls_back_to_totals_field_by_field():
+    """Ahol egy mezőre nincs organikus bontás, az összesített szám marad.
+
+    Kivonással nem állítunk elő organikus értéket; nem hirdetett posztnál a
+    kettő úgyis ugyanaz.
+    """
+    partial = _post(
+        post_id="reszleges",
+        reactions=900,
+        shares=40,
+        details={"organic": {"reactions": 100}},
+    )
+    plain = _post(post_id="sima", reactions=350, shares=10)
+    selected = _essentials_posts([plain.__dict__, partial.__dict__])
+    # reszleges: 100 + 40×8 = 420; sima: 350 + 10×8 = 430
+    assert [p["post_id"] for p in selected] == ["sima", "reszleges"]
+
+
+def test_essentials_ranks_without_any_post_reach():
+    """A Facebook Tartalom exportjában már nincs posztszintű elérés."""
+    quiet = _post(post_id="csendes", reach=None, reactions=20)
+    loud = _post(post_id="hangos", reach=None, reactions=10, comments=10)
+    selected = _essentials_posts([quiet.__dict__, loud.__dict__])
+    assert [p["post_id"] for p in selected] == ["hangos", "csendes"]
 
 
 def test_essentials_shows_three_posts():

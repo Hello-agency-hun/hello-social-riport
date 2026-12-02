@@ -70,6 +70,28 @@ def weighted_interactions(post: dict) -> int:
     return sum(int(post.get(key) or 0) * weight for key, weight in WEIGHTS.items())
 
 
+def organic_weighted_interactions(post: dict) -> int:
+    """Súlyozott interakció a mért organikus bontásból, ahol van ilyen.
+
+    A Tartalom export összesítő oszlopaiban a hirdetés hozta reakció is benne
+    van. Az Arena novemberi riportjában a két legtöbb interakciót kapott
+    Instagram-poszt ezernél több reakciójából néhány tucat volt organikus —
+    a nyers rangsor megint a költést mutatta, nem a tartalmat.
+
+    Az organikus értéket nem kivonással állítjuk elő: csak ott használjuk,
+    ahol a forrás külön megadta. Ahol egy mezőre nincs bontás, marad az
+    összesített szám — nem hirdetett posztnál a kettő úgyis ugyanaz.
+    """
+    organic = (post.get("details") or {}).get("organic") or {}
+    total = 0
+    for key, weight in WEIGHTS.items():
+        value = organic.get(key)
+        if value is None:
+            value = post.get(key)
+        total += int(value or 0) * weight
+    return total
+
+
 def _resonance(post: dict) -> float | None:
     """Súlyozott interakció / elérés. `None`, ha nincs mért elérés."""
     reach = int(post.get("reach") or 0)
