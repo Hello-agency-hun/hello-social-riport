@@ -40,9 +40,13 @@ def main(argv=None):
     narrative_path = directory / "narrative.json"
     try:
         narrative = json.loads(narrative_path.read_text(encoding="utf-8")) if narrative_path.is_file() else {}
+        translations_path = directory / 'caption-translations.json'
+        translations = json.loads(translations_path.read_text(encoding='utf-8')) if translations_path.is_file() else {}
+        if not isinstance(translations, dict) or any(not isinstance(value, dict) or not isinstance(value.get('source'), str) or not isinstance(value.get('translation'), str) for value in translations.values()):
+            raise PipelineError('A caption-translations.json formátuma hibás.')
         html = render_campaign(result, narrative, cache_dir=directory / ".image-cache",
                                fetcher=(lambda url: b"") if args.offline else images.fetch,
-                               variant=args.variant)
+                               variant=args.variant, caption_translations=translations)
     except (PipelineError, ValueError) as error:
         print(f"HIBA: {error}", file=sys.stderr)
         return 1

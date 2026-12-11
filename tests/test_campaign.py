@@ -268,3 +268,28 @@ def test_captionless_story_is_labeled_as_story(tmp_path):
     html = render_campaign(result, cache_dir=path / '.images', fetcher=lambda url: b'')
     assert 'A poszt szövege nincs az exportban.' not in html
     assert 'Történet' in html
+
+
+def test_english_campaign_regeneration_keeps_translated_caption_and_manual_review(tmp_path):
+    import hashlib
+    path = _project(tmp_path, [])
+    config = path / 'campaign.yaml'
+    config.write_text(config.read_text().replace('ads: [BTS Meta]', 'ads: []\n  language: en'))
+    (path / 'caption-translations.json').write_text(json.dumps({'facebook:200': {'source': 'Iskolakezdés', 'translation': 'Back to school'}}))
+    (path / 'narrative.json').write_text(json.dumps({'executive_summary': 'Edited by the manager.', 'what_worked': '', 'next_steps': ''}))
+    key = 'pm_' + hashlib.sha256(b'facebook:200').hexdigest()[:16] + '_all_reach'
+    (path / 'review.json').write_text(json.dumps({'manual': {key: 123}}))
+    assert main([str(path), '--offline']) == 0
+    data = json.loads((path / 'report_data.json').read_text())
+    assert data['meta']['language'] == 'en'
+    assert 'Back to school' in (path / 'Riport.html').read_text()
+    assert 'Edited by the manager.' in (path / 'Riport.html').read_text()
+    assert '<html lang="en">' in (path / 'Riport.html').read_text()
+    assert 'data-post-value="123"' in (path / 'Riport.html').read_text()
+    assert 'Related posts' in (path / 'Riport.html').read_text()
+    assert main([str(path), '--offline', '--variant', 'essentials', '--html', str(path / 'short.html')]) == 0
+    assert 'Back to school' in (path / 'short.html').read_text()
+    (path / 'caption-translations.json').write_text(json.dumps({'facebook:200': {'source': 'Old caption', 'translation': 'Stale translation'}}))
+    assert main([str(path), '--offline']) == 0
+    assert 'Stale translation' not in (path / 'Riport.html').read_text()
+    assert 'Iskolakezdés' in (path / 'Riport.html').read_text()

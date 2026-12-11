@@ -34,7 +34,23 @@ def _chunks(items, size):
     return [items[index:index + size] for index in range(0, len(items), size)]
 
 
-def render_campaign(data, narrative=None, cache_dir=None, fetcher=images.fetch, variant=None):
+def _english_warning(value):
+    fixed = {
+        'A kampányhoz a menedzser szerint nem tartozott fizetett terjesztés; az ismert összértékeket organikusként is megjelenítjük.': 'The manager confirmed there was no paid distribution; known totals are also presented as organic.',
+        'ZoomSphere Performance: a posztpillanatkép nem havi mérési ablak; az elérések nem összegezhetők.': 'ZoomSphere Performance: post snapshots are not monthly measurement windows; reach figures cannot be added together.',
+        'Az eltérő források miatt egyes posztmérőszámokat a metric-exclusions.json alapján kihagytunk; a források változatlanok.': 'Some post metrics were excluded because sources differ; the original sources remain unchanged.',
+        'Egyes posztokhoz nincs Meta Tartalom export; a teljesítményük ismeretlen, nem nulla.': 'Some posts have no Meta Content export; their performance is unknown, not zero.',
+        'A posztok a publikálás hónapjához vannak sorolva; a Meta Tartalom export teljesítménye lekéréskori pillanatkép, nem havi interakcióösszeg.': 'Posts are grouped by publication month; Meta Content performance is a snapshot at extraction, not a monthly interaction total.',
+        'Egyes posztoknál a Meta és a ZoomSphere pillanatképe eltér, vagy nem összevethető; a részletes forrásjelzések a riportadatokban szerepelnek.': 'For some posts, Meta and ZoomSphere snapshots differ or cannot be compared; detailed source information is retained in the report data.',
+    }
+    if value in fixed:
+        return fixed[value]
+    if value.endswith(': nem használtuk, mert nem lett hirdetés kiválasztva.'):
+        return value.split(':', 1)[0] + ': not used because no ad was selected.'
+    return 'Source note (original): ' + value
+
+
+def render_campaign(data, narrative=None, cache_dir=None, fetcher=images.fetch, variant=None, caption_translations=None):
     narrative = check_narrative(narrative)
     selected_variant = variant or data["meta"]["variant"]
     if selected_variant not in ("full", "essentials"):
@@ -49,8 +65,16 @@ def render_campaign(data, narrative=None, cache_dir=None, fetcher=images.fetch, 
             post["published"],
         ), reverse=True)[:3]
     rendered_posts = []
+    language = data['meta'].get('language', 'hu')
+    stale_translations = []
     for post in posts:
         row = dict(post)
+        if language == 'en' and row.get('key') in (caption_translations or {}):
+            translation = caption_translations[row['key']]
+            if isinstance(translation, dict) and translation.get('source') == row.get('caption'):
+                row['caption'] = translation.get('translation') or row['caption']
+            else:
+                stale_translations.append(row['key'])
         row['detail_card'] = post_card(row, data.get('manual'), data['meta'].get('currency'))
         row["image"], row["creative_recovery"] = images.thumbnail(
             row.get("creatives"), row.get("permalink", ""), cache, fetcher
@@ -62,8 +86,8 @@ def render_campaign(data, narrative=None, cache_dir=None, fetcher=images.fetch, 
         loader=FileSystemLoader(str(TEMPLATES)),
         autoescape=select_autoescape(["html", "j2"]),
     )
-    environment.filters["num"] = lambda value, digits=0: _number(value, digits)
-    environment.filters["money"] = lambda value: _number(value, 2)
+    environment.filters["num"] = lambda value, digits=0: _number(value, digits, language)
+    environment.filters["money"] = lambda value: _number(value, 2, language)
     # Keep every detailed warning in report_data.json; avoid turning a long
     # campaign with many mismatched snapshots into dozens of warning pages.
     warnings = []
@@ -75,7 +99,11 @@ def render_campaign(data, narrative=None, cache_dir=None, fetcher=images.fetch, 
             warnings.append(warning)
     if snapshot_notes:
         warnings.append('Egyes posztoknál a Meta és a ZoomSphere pillanatképe eltér, vagy nem összevethető; a részletes forrásjelzések a riportadatokban szerepelnek.')
-    return environment.get_template("campaign.html.j2").render(
+    if language == 'en':
+        warnings = [_english_warning(warning) for warning in warnings]
+        if stale_translations:
+            warnings.append('Some post captions changed after translation; the original captions are shown until their translations are reviewed: ' + ', '.join(stale_translations))
+    return environment.get_template("campaign.en.html.j2" if language == 'en' else "campaign.html.j2").render(
         data=data,
         narrative=narrative,
         variant=selected_variant,
@@ -88,6 +116,6 @@ def render_campaign(data, narrative=None, cache_dir=None, fetcher=images.fetch, 
         css=stylesheet(),
         campaign_fixes_css=(TEMPLATES / "campaign-fixes.css").read_text(encoding="utf-8"),
         logo_lockup=logo("hello-lockup"),
-        t=i18n.strings('hu'),
+        t=i18n.strings(language),
         post_metrics_js=(TEMPLATES / "post-metrics.js").read_text(encoding="utf-8"),
     )

@@ -51,6 +51,9 @@ def load_config(directory):
     variant = config.get("variant", "full")
     if variant not in ("full", "essentials"):
         raise PipelineError("A kampány változata full vagy essentials lehet.")
+    language = config.get('language', 'hu')
+    if language not in ('hu', 'en'):
+        raise PipelineError('A kampány nyelve hu vagy en lehet.')
     organic_only = config.get('organic_only', False)
     if not isinstance(organic_only, bool):
         raise PipelineError('Az organic_only mező logikai érték legyen.')
@@ -69,6 +72,7 @@ def load_config(directory):
         "start": start,
         "end": end,
         "variant": variant,
+        "language": language,
         "organic_only": organic_only,
         "ads": _selection(config.get("ads") or [], "ads"),
         "posts": _selection(config.get("posts") or [], "posts"),
@@ -363,7 +367,7 @@ def build(directory):
         "manual": load_manual(directory),
         "meta": {"type": "campaign", "title": config["title"], "client_name": config["client_name"], "goal": config["goal"],
                  "start": config["start"].isoformat(), "end": config["end"].isoformat(),
-                 "variant": config["variant"], "organic_only": config['organic_only'], "currency": next(iter(currencies), None)},
+                 "variant": config["variant"], "language": config['language'], "organic_only": config['organic_only'], "currency": next(iter(currencies), None)},
         "summary": {"spend": round(sum(row.spend for row, _ in ads), 2) if ads else None,
                     "impressions": sum(row.impressions for row, _ in ads) if ads else None,
                     "link_clicks": sum(row.link_clicks for row, _ in ads) if ads else None,
