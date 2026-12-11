@@ -150,6 +150,8 @@ def build(directory):
         raise PipelineError("Válassz legalább egy Meta hirdetést vagy ZoomSphere-posztot a kampányhoz.")
 
     warnings = list(candidates["warnings"])
+    if config['organic_only']:
+        warnings.append('A kampányhoz a menedzser szerint nem tartozott fizetett terjesztés; az ismert összértékeket organikusként is megjelenítjük.')
     ads = []
     posts = []
     content = []
