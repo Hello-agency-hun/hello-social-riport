@@ -240,3 +240,31 @@ def test_invalid_unselected_ads_export_does_not_block_content_only_report(tmp_pa
     data = build(path)
     assert data['summary']['ad_rows'] == 0
     assert data['summary']['spend'] is None
+
+
+def test_organic_only_is_explicit_and_keeps_unknowns(tmp_path):
+    path = _project(tmp_path, [])
+    config = path / 'campaign.yaml'
+    config.write_text(config.read_text().replace('ads: [BTS Meta]', 'ads: []\n  organic_only: true'))
+    (path / 'input' / 'performance.csv').write_text(
+        'postId,network,postType,datePublished,Reach,Views,Likes,Comments,Shares\n'
+        '100_200,FACEBOOK,image,2026-08-15,100,120,10,,1\n', encoding='utf-8')
+    result = build(path)
+    post = result['posts'][0]
+    assert post['details']['organic']['reach'] == 100
+    assert post['details']['organic_views'] == 120
+    assert 'comments' not in post['details']['organic']
+    assert result['meta']['organic_only'] is True
+
+
+def test_captionless_story_is_labeled_as_story(tmp_path):
+    path = _project(tmp_path, [])
+    config = path / 'campaign.yaml'
+    config.write_text(config.read_text().replace('ads: [BTS Meta]', 'ads: []'))
+    sched = path / 'input' / 'scheduler.csv'
+    sched.write_text(sched.read_text().replace(',image,100_200,', ',story,100_200,').replace(',Iskolakezdés,', ',,'))
+    result = build(path)
+    assert result['posts'][0]['post_type'] == 'story'
+    html = render_campaign(result, cache_dir=path / '.images', fetcher=lambda url: b'')
+    assert 'A poszt szövege nincs az exportban.' not in html
+    assert 'Történet' in html

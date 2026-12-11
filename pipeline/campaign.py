@@ -51,6 +51,11 @@ def load_config(directory):
     variant = config.get("variant", "full")
     if variant not in ("full", "essentials"):
         raise PipelineError("A kampány változata full vagy essentials lehet.")
+    organic_only = config.get('organic_only', False)
+    if not isinstance(organic_only, bool):
+        raise PipelineError('Az organic_only mező logikai érték legyen.')
+    if organic_only and config.get('ads'):
+        raise PipelineError('Organikus kampányhoz nem választható hirdetés.')
     kpis = config.get("kpis") or []
     if not isinstance(kpis, list):
         raise PipelineError("A KPI-k listaként adhatók meg, és elhagyhatók.")
@@ -64,6 +69,7 @@ def load_config(directory):
         "start": start,
         "end": end,
         "variant": variant,
+        "organic_only": organic_only,
         "ads": _selection(config.get("ads") or [], "ads"),
         "posts": _selection(config.get("posts") or [], "posts"),
         "kpis": kpis,
@@ -276,7 +282,9 @@ def build(directory):
         metric = measured.get((channel, post_id))
         post_detail.append({
             "key": key, "channel": channel, "published": item.published.isoformat(), "include_views": True,
-            "caption": item.caption(channel), "permalink": item.permalinks.get(channel, ""),
+            "caption": item.caption(channel) or (metric.caption if metric else ''),
+            "post_type": (item.post_type or (metric.post_type if metric else '')).lower(),
+            "permalink": item.permalinks.get(channel, ""),
             "creatives": item.creatives.get(channel) or (metric.creatives if metric else []), "file": filename,
             "metrics_measured": bool(metric and any(
                 getattr(metric, field) is not None and field not in metric.details.get("missing_metrics", [])
@@ -308,6 +316,21 @@ def build(directory):
         if excluded:
             post['details']['excluded_metrics'] = excluded
             post['metrics_measured'] = any(post.get(field) is not None for field in ('views', 'reach', 'reactions', 'comments', 'shares', 'saves'))
+        if config['organic_only']:
+            # The manager explicitly confirmed there was no paid distribution.
+            # Use only measured totals from the same snapshot; never invent a zero.
+            organic = post['details'].setdefault('organic', {})
+            for field in ('reach', 'reactions', 'comments', 'shares', 'saves'):
+                if post.get(field) is not None:
+                    organic[field] = post[field]
+                else:
+                    organic.pop(field, None)
+            if post.get('views') is not None:
+                post['details']['organic_views'] = post['views']
+            else:
+                post['details'].pop('organic_views', None)
+            post['details'].pop('paid_views', None)
+            post['details']['organic_basis'] = 'manager_confirmed_no_paid_distribution'
     if exclusions:
         warnings.append('Az eltérő források miatt egyes posztmérőszámokat a metric-exclusions.json alapján kihagytunk; a források változatlanok.')
     # Attach only selected, uniquely matched boosts. Spend is additive across
@@ -338,7 +361,7 @@ def build(directory):
         "manual": load_manual(directory),
         "meta": {"type": "campaign", "title": config["title"], "client_name": config["client_name"], "goal": config["goal"],
                  "start": config["start"].isoformat(), "end": config["end"].isoformat(),
-                 "variant": config["variant"], "currency": next(iter(currencies), None)},
+                 "variant": config["variant"], "organic_only": config['organic_only'], "currency": next(iter(currencies), None)},
         "summary": {"spend": round(sum(row.spend for row, _ in ads), 2) if ads else None,
                     "impressions": sum(row.impressions for row, _ in ads) if ads else None,
                     "link_clicks": sum(row.link_clicks for row, _ in ads) if ads else None,

@@ -154,7 +154,7 @@
   <h2>Kapcsolódó posztok{% if not loop.first %} · folytatás{% endif %}</h2>
   <div class="campaign-post-grid">
   {% for row in rows %}
-    <article class="panel"><img data-campaign-post="{{ row.key }}" src="{{ row.image }}" alt="{{ row.channel }} poszt kreatívja"><p>{{ row.caption or 'A poszt szövege nincs az exportban.' }}</p>
+    <article class="panel"><img data-campaign-post="{{ row.key }}" src="{{ row.image }}" alt="{{ row.channel }} poszt kreatívja"><p>{{ row.caption or ('Történet' if row.post_type == 'story' else 'A poszt szövege nincs az exportban.') }}</p>
       <p class="note">{{ row.channel | upper }} · {{ row.published }} · {{ row.key }}</p>
       {% set card = row.detail_card %}{% include "sections/post-metrics.html.j2" %}
     </article>
