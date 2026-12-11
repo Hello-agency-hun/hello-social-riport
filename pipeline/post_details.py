@@ -74,7 +74,8 @@ def card(post, manual=None, currency=None):
             if value < 0 or value > 1_000_000_000_000 or (money and abs(round(value, 2) - value) > 1e-8):
                 raise PipelineError(f'{identity}: {field}: érvénytelen érték.')
             source = 'manual'
-        return {'key': key, 'field': field, 'value': value, 'source': source,
+        source_file = details.get('metric_sources', {}).get(field[4:]) if field.startswith('all.') else None
+        return {'key': key, 'field': field, 'value': value, 'source': source, 'source_file': source_file,
                 'editable': editable and source != 'export', 'money': money}
 
     rows = []
@@ -97,5 +98,5 @@ def card(post, manual=None, currency=None):
             'currency': currency, 'paid_windows': windows if len(windows) <= 2 else [windows[0], windows[-1]],
             'more_windows': max(0, len(windows) - 2),
             'paid_scope': bool(paid) and 'paid_reach' not in details,
-            'performance_source': details.get('performance_source'),
+            'performance_source': details.get('performance_source'), 'meta_source': details.get('meta_source'),
             'paid_views': details.get('paid_views')}

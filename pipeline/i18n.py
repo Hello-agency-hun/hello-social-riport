@@ -30,7 +30,7 @@ MONTHS = {
 
 STRINGS = {
     "hu": {
-        "post_followers": "Követőszerzés", "post_metric": "Mutató", "post_all": "Összes",
+        "views": "Megtekintés", "post_followers": "Követőszerzés", "post_metric": "Mutató", "post_all": "Összes",
         "post_organic": "Organikus", "post_breakdown": "Posztonkénti teljes és organikus teljesítmény",
         "post_manual_hint": "Kézi adat: a poszt statisztikájából, azonos mérési időablakban. Üres = nem ismert, nem nulla.",
         "post_ads_scope": "Kapcsolt Ads-export; az időablak és a közönség eltérhet a poszt pillanatképétől.",
@@ -212,7 +212,7 @@ STRINGS = {
         "total": "összesen",
     },
     "en": {
-        "post_followers": "Followers gained", "post_metric": "Metric", "post_all": "All",
+        "views": "Views", "post_followers": "Followers gained", "post_metric": "Metric", "post_all": "All",
         "post_organic": "Organic", "post_breakdown": "Total and organic post performance",
         "post_manual_hint": "Manual value: use post insights for the same measurement window. Empty = unknown, not zero.",
         "post_ads_scope": "Linked Ads export; its window and audience may differ from the post snapshot.",

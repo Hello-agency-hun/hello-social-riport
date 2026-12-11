@@ -232,6 +232,13 @@ def build(directory):
             )
         measured[key] = post
         content_sources[key] = filename
+    for key, post in measured.items():
+        filename = content_sources[key]
+        post.details['meta_source'] = filename
+        post.details['metric_sources'] = {
+            field: filename for field in ('views', 'reach', 'reactions', 'comments', 'shares', 'saves')
+            if getattr(post, field) is not None and field not in post.details.get('missing_totals', [])
+        }
     if snapshots:
         # Campaign selection is explicit: match supplementary metrics strictly
         # by channel and ID, and include selected stories even when Meta is partial.
@@ -241,7 +248,14 @@ def build(directory):
         measured = {(post.channel, post.post_id): post for post in enriched}
         unmatched = [post for post in selected_snapshots if (post.channel, post.post_id) not in measured]
         # Unlike a monthly cohort, explicit campaign selection includes stories.
-        measured.update(zoomsphere_performance.unique_snapshots(unmatched))
+        extras = zoomsphere_performance.unique_snapshots(unmatched)
+        for post in extras.values():
+            source = post.details.get('performance_source')
+            post.details['metric_sources'] = {
+                field: source for field in ('views', 'reach', 'reactions', 'comments', 'shares', 'saves')
+                if getattr(post, field) is not None and field not in post.details.get('missing_metrics', [])
+            }
+        measured.update(extras)
         warnings.append("ZoomSphere Performance: a posztpillanatkép nem havi mérési ablak; az elérések nem összegezhetők.")
     exclusions = metric_exclusions(directory, posts_selected)
     post_detail = []
@@ -280,6 +294,7 @@ def build(directory):
         excluded = exclusions.get(post['key'], [])
         for field in excluded:
             post[field] = None
+            post['details'].get('metric_sources', {}).pop(field, None)
             post['details'].setdefault('missing_totals', [])
             if field not in post['details']['missing_totals']:
                 post['details']['missing_totals'].append(field)

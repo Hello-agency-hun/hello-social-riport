@@ -130,6 +130,8 @@ def enrich(content, snapshots, warnings):
             missing = field in target.details.get('missing_totals', []) or (field == 'saves' and target.saves is None)
             if missing:
                 setattr(target, field, value)
+                if 'metric_sources' in target.details:
+                    target.details['metric_sources'][field] = supplement.details.get('performance_source')
                 target.details['missing_totals'] = [f for f in target.details.get('missing_totals', []) if f != field]
             elif getattr(target, field) != value:
                 discrepancies.append(field)

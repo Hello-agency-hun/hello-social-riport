@@ -1,5 +1,5 @@
 {% macro metric_cell(cell) -%}
-<span class="post-metric-input" data-post-key="{{ cell.key }}" data-post-field="{{ cell.field }}" data-post-kind="{{ 'money' if cell.money else 'count' }}" data-post-locale="{{ data.meta.language | default('hu') }}" data-post-value="{{ cell.value if cell.value is not none else '' }}" data-post-source="{{ cell.source }}"{% if cell.editable %} data-post-manual="{{ cell.key }}" contenteditable="true" role="textbox" aria-label="{{ card.identity }} · {{ cell.field }}" title="{{ t.post_manual_hint }}"{% endif %}>{{ (cell.value | num(2 if cell.money else 0)) if cell.value is not none else '' }}</span>
+<span class="post-metric-input" data-post-key="{{ cell.key }}" data-post-field="{{ cell.field }}" data-post-kind="{{ 'money' if cell.money else 'count' }}" data-post-locale="{{ data.meta.language | default('hu') }}" data-post-value="{{ cell.value if cell.value is not none else '' }}" data-post-source="{{ cell.source }}"{% if cell.source_file %} title="Forrás: {{ cell.source_file }}"{% endif %}{% if cell.editable %} data-post-manual="{{ cell.key }}" contenteditable="true" role="textbox" aria-label="{{ card.identity }} · {{ cell.field }}" title="{{ t.post_manual_hint }}"{% endif %}>{{ (cell.value | num(2 if cell.money else 0)) if cell.value is not none else '' }}</span>
 {%- endmacro %}
 <div class="post-followers"><span>{{ t.post_followers }}</span><strong>{{ metric_cell(card.followers) }}</strong></div>
 <table class="post-metrics-table" aria-label="{{ t.post_breakdown }}">
@@ -11,4 +11,5 @@
 <div class="post-paid-row"><span>{{ t.spend }}{% if card.currency %} · {{ card.currency }}{% endif %}</span><strong>{{ metric_cell(card.spend) }}</strong></div>
 {% if card.paid_scope %}<div class="post-source-note">{{ t.post_ads_scope }}{% for window in card.paid_windows %}<br>{{ window }}{% endfor %}{% if card.more_windows %}<br>+{{ card.more_windows }} · {{ t.post_other_windows }}{% endif %}</div>{% endif %}
 {% endif %}
-{% if card.performance_source %}<div class="post-source-note">ZoomSphere Performance · {{ card.performance_source }}{% if card.paid_views is not none %}<br>{{ 'Megtekintések hirdetésből' if data.meta.language | default('hu') == 'hu' else 'Views from ads' }}: {{ card.paid_views | num }}{% endif %}</div>{% endif %}
+{% if card.meta_source %}<div class="post-source-note">Meta Tartalom · {{ card.meta_source }}</div>{% endif %}
+{% if card.performance_source %}<div class="post-source-note">ZoomSphere Performance kiegészítés · {{ card.performance_source }}{% if card.paid_views is not none %}<br>{{ 'Megtekintések hirdetésből' if data.meta.language | default('hu') == 'hu' else 'Views from ads' }}: {{ card.paid_views | num }}{% endif %}</div>{% endif %}
