@@ -191,3 +191,52 @@ def test_broken_first_creative_recovers_second_or_permalink(tmp_path):
     assert image != PLACEHOLDER
     image, reason = thumbnail(['https://example.test/broken.jpg'], 'https://instagram.com/p/test/', tmp_path, fetch)
     assert image != PLACEHOLDER and 'pótolva' in reason
+
+
+def test_selected_stories_with_partial_meta_and_performance_keep_measured_fields(tmp_path):
+    path = _project(tmp_path, [])
+    config = path / 'campaign.yaml'
+    config.write_text(config.read_text(encoding='utf-8').replace('ads: [BTS Meta]', 'ads: []'), encoding='utf-8')
+    (path / 'input' / 'scheduler.csv').write_text(
+        'Datetime,PostType,FacebookPostIDs,InstagramPostIDs,FacebookSources,FacebookMessage,FacebookPublicPermalinks\n'
+        '"15.08.2026 - 11:00 AM",story,100_200,,"Mammut (oldal)",Story,https://facebook.com/200\n', encoding='utf-8')
+    (path / 'input' / 'performance.csv').write_text(
+        'postId,network,postType,datePublished,Reach,Views,Likes,Comments,Shares,Organic Reach\n'
+        '100_200,FACEBOOK,story,2026-08-15,,30,,0,,\n', encoding='utf-8')
+    result = build(path)
+    post = result['posts'][0]
+    assert post['views'] == 30 and post['comments'] == 0
+    assert post['reach'] is None and post['reactions'] is None
+    assert result['summary']['spend'] is None and result['summary']['impressions'] is None
+    html = render_campaign(result, cache_dir=path / '.images', fetcher=lambda url: b'')
+    assert 'Hirdetési megjelenés' not in html and 'Meta-költés' not in html
+    assert 'data-post-field="all.views"' in html
+
+
+def test_explicit_exclusions_remain_missing_without_changing_original_export(tmp_path):
+    path = _project(tmp_path, [])
+    config = path / 'campaign.yaml'
+    config.write_text(config.read_text(encoding='utf-8').replace('ads: [BTS Meta]', 'ads: []'), encoding='utf-8')
+    source = path / 'input' / 'performance.csv'
+    source.write_text('postId,network,postType,datePublished,Reach,Views,Likes,Comments,Shares\n'
+                      '100_200,FACEBOOK,image,2026-08-15,100,120,10,2,1\n', encoding='utf-8')
+    original = source.read_bytes()
+    (path / 'metric-exclusions.json').write_text('{"facebook:200":["views","reach"]}', encoding='utf-8')
+    data = build(path)
+    assert data['posts'][0]['views'] is None and data['posts'][0]['reach'] is None
+    assert data['posts'][0]['reactions'] == 10 and source.read_bytes() == original
+    assert 'views' in data['posts'][0]['details']['missing_totals']
+    assert 'metric-exclusions.json' in ' '.join(data['warnings'])
+    assert 'data-post-field="all.views"' in render_campaign(data, cache_dir=path / '.images', fetcher=lambda url: b'')
+
+
+def test_invalid_unselected_ads_export_does_not_block_content_only_report(tmp_path):
+    path = _project(tmp_path, [])
+    config = path / 'campaign.yaml'
+    config.write_text(config.read_text(encoding='utf-8').replace('ads: [BTS Meta]', 'ads: []'), encoding='utf-8')
+    (path / 'input' / 'broken-ads.csv').write_text(
+        'Kampány neve,Elköltött összeg (HUF),Jelentés kezdete,Jelentés vége\n'
+        'unused,10,2026-08-01,2026-08-31\n', encoding='utf-8')
+    data = build(path)
+    assert data['summary']['ad_rows'] == 0
+    assert data['summary']['spend'] is None

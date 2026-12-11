@@ -108,3 +108,16 @@ def test_non_integer_or_negative_statistics_fail_with_file_context(tmp_path):
     path = source(tmp_path, '20,Dummy,INSTAGRAM,reel,2026-09-01,Hello,,,-1,120,1,0,0,0,0,,\n')
     with pytest.raises(PipelineError, match='random.csv'):
         performance.parse(path)
+
+
+def test_organic_breakdown_without_matching_snapshot_total_is_not_combined(tmp_path):
+    path = tmp_path / 'partial.csv'
+    path.write_text('postId,network,postType,datePublished,Reach,Views,Organic Reach,Organic Views\n'
+                    '20,INSTAGRAM,story,2026-09-01,,,146,156\n', encoding='utf-8')
+    meta = Post('instagram', '20', date(2026, 9, 1), reach=145, views=229, organic_measured=True)
+    warnings = []
+    result = performance.enrich([meta], performance.parse(path).payload, warnings)
+    assert result[0].reach == 145 and result[0].views == 229
+    assert 'reach' not in result[0].details.get('organic', {})
+    assert 'organic_views' not in result[0].details
+    assert any('nem vethető össze' in warning for warning in warnings)

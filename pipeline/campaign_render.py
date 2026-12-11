@@ -64,6 +64,17 @@ def render_campaign(data, narrative=None, cache_dir=None, fetcher=images.fetch, 
     )
     environment.filters["num"] = lambda value, digits=0: _number(value, digits)
     environment.filters["money"] = lambda value: _number(value, 2)
+    # Keep every detailed warning in report_data.json; avoid turning a long
+    # campaign with many mismatched snapshots into dozens of warning pages.
+    warnings = []
+    snapshot_notes = []
+    for warning in data['warnings']:
+        if 'eltérő Meta és ZoomSphere pillanatkép' in warning or 'bontása nem vethető össze' in warning:
+            snapshot_notes.append(warning)
+        else:
+            warnings.append(warning)
+    if snapshot_notes:
+        warnings.append('Egyes posztoknál a Meta és a ZoomSphere pillanatképe eltér, vagy nem összevethető; a részletes forrásjelzések a riportadatokban szerepelnek.')
     return environment.get_template("campaign.html.j2").render(
         data=data,
         narrative=narrative,
@@ -73,7 +84,7 @@ def render_campaign(data, narrative=None, cache_dir=None, fetcher=images.fetch, 
         ad_pages=_chunks(ad_rows, 3),
         post_pages=_chunks(rendered_posts, 3),
         kpi_pages=_chunks(data["kpis"], 6),
-        warning_pages=_chunks(data["warnings"], 7),
+        warning_pages=_chunks(warnings, 7),
         css=stylesheet(),
         campaign_fixes_css=(TEMPLATES / "campaign-fixes.css").read_text(encoding="utf-8"),
         logo_lockup=logo("hello-lockup"),

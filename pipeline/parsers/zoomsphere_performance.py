@@ -71,8 +71,8 @@ def items(posts):
                         {p.channel: p.post_id}, {p.channel: p.permalink}, {p.channel: p.creatives}) for p in posts]
 
 
-def enrich(content, snapshots, warnings):
-    """Meta stays authoritative; conflicting Performance snapshots need a choice."""
+def unique_snapshots(snapshots):
+    """Deduplicate identical snapshots, reject conflicting same-ID exports."""
     unique = {}
     for post in snapshots:
         key = (post.channel, post.post_id)
@@ -84,6 +84,12 @@ def enrich(content, snapshots, warnings):
                 raise PipelineError(f'{post.channel}:{post.post_id}: eltérő ZoomSphere Performance pillanatkép; csak a használni kívánt exportot tartsd meg.')
         else:
             unique[key] = post
+    return unique
+
+
+def enrich(content, snapshots, warnings):
+    """Meta stays authoritative; conflicting Performance snapshots need a choice."""
+    unique = unique_snapshots(snapshots)
     result = deepcopy(content)
     existing = {(p.channel, p.post_id): p for p in result}
     by_permalink = {}
@@ -130,11 +136,16 @@ def enrich(content, snapshots, warnings):
         for field, value in supplement.details.items():
             if field == 'organic':
                 for name, measured in value.items():
-                    if name not in discrepancies:
+                    # A split from a different snapshot is only comparable when its
+                    # corresponding measured total matches the retained total.
+                    comparable = name not in supplement.details.get('missing_metrics', []) and name not in discrepancies
+                    if comparable:
                         target.details.setdefault('organic', {}).setdefault(name, measured)
+                    else:
+                        warnings.append(f'{target.channel}:{target.post_id}: a ZoomSphere organikus {name} bontása nem vethető össze a Meta összes értékével; kihagytuk.')
             elif field not in ('missing_totals', 'missing_metrics'):
-                if (field in ('organic_views', 'paid_views') and 'views' in discrepancies
-                        or field == 'paid_reach' and 'reach' in discrepancies):
+                comparison_field = 'views' if field in ('organic_views', 'paid_views') else 'reach' if field == 'paid_reach' else None
+                if comparison_field and (comparison_field in discrepancies or comparison_field in supplement.details.get('missing_metrics', [])):
                     continue
                 target.details.setdefault(field, deepcopy(value))
         for field in ('caption', 'permalink', 'post_type', 'creatives'):

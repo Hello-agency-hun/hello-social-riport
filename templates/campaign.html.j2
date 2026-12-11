@@ -78,12 +78,12 @@
   <div class="campaign-warning" style="margin-top:24px"><strong>Tájékoztató összeg.</strong> Legalább egy Ads-export lekérési ablaka túlnyúlik a kampány dátumain. Nem arányosítottuk a számokat.</div>
   {% endif %}
   <div class="campaign-grid">
-    <div><div class="stat stat--sm">{{ data.summary.spend | money }}{% if data.meta.currency %} {{ data.meta.currency }}{% endif %}</div><div class="stat-label">Meta-költés</div></div>
+    {% if data.summary.ad_rows %}<div><div class="stat stat--sm">{{ data.summary.spend | money }}{% if data.meta.currency %} {{ data.meta.currency }}{% endif %}</div><div class="stat-label">Meta-költés</div></div>
     <div><div class="stat">{{ data.summary.impressions | num }}</div><div class="stat-label">Hirdetési megjelenés</div></div>
-    <div><div class="stat">{{ data.summary.link_clicks | num }}</div><div class="stat-label">Linkkattintás</div></div>
+    <div><div class="stat">{{ data.summary.link_clicks | num }}</div><div class="stat-label">Linkkattintás</div></div>{% endif %}
     <div><div class="stat">{{ data.summary.posts | num }}</div><div class="stat-label">Kiválasztott poszt</div></div>
   </div>
-  <p class="campaign-note">{{ data.summary.reach_note }} Az összeg kizárólag a manager által jóváhagyott hirdetésekből és posztokból készül.</p>
+  <p class="campaign-note">{% if data.summary.ad_rows %}{{ data.summary.reach_note }} {% endif %}A riport a kiválasztott tartalmakból készül.</p>
   <div class="campaign-footer">HELLO AGENCY</div>
 </section>
 
@@ -101,13 +101,13 @@
           <dt>Linkkattintás</dt><dd>{{ month.link_clicks | num }}</dd>
           <dt>Publikált poszt</dt><dd>{{ month.posts | num }}</dd></dl>
       {% else %}
-      <p>Ehhez a hónaphoz nincs külön Meta Ads-export. A nulla nem mért eredmény.</p>
+      {% if data.summary.ad_rows %}<p>Ehhez a hónaphoz nincs külön Meta Ads-export. A nulla nem mért eredmény.</p>{% endif %}
       <p class="note" style="margin-top:14px">Kiválasztott, ekkor publikált poszt: {{ month.posts | num }}</p>
       {% endif %}
     </article>
   {% endfor %}
   </div>
-  <p class="campaign-note">A több hónapot lefedő Ads-sorokat nem osztottuk szét önkényesen. A posztokat a publikálás hónapja szerint mutatjuk.</p>
+  <p class="campaign-note">{% if data.summary.ad_rows %}A több hónapot lefedő Ads-sorokat nem osztottuk szét önkényesen. {% endif %}A posztokat a publikálás hónapja szerint mutatjuk.</p>
   <div class="campaign-footer">HELLO AGENCY</div>
 </section>
 {% endfor %}
@@ -137,7 +137,7 @@
   <div class="campaign-footer">HELLO AGENCY</div>
 </section>
 {% endfor %}
-{% else %}
+{% elif data.summary.ad_rows %}
 <section class="page">
   <div class="eyebrow">03 / META ADS</div>
   <h2>A lényeg a hirdetésekből</h2>

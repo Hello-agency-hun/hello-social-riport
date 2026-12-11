@@ -6,6 +6,7 @@ not contain the daily information needed for such a split.
 """
 
 from collections import defaultdict
+import json
 from datetime import date
 from pathlib import Path
 
@@ -68,12 +69,36 @@ def load_config(directory):
     }
 
 
-def discover(directory):
+def metric_exclusions(directory, selected):
+    """Explicitly withhold untrustworthy per-post measurements without editing exports."""
+    path = Path(directory) / 'metric-exclusions.json'
+    if not path.is_file():
+        return {}
+    try:
+        data = json.loads(path.read_text(encoding='utf-8'))
+    except (ValueError, OSError) as error:
+        raise PipelineError('A metric-exclusions.json nem olvasható.') from error
+    valid = {'views', 'reach', 'reactions', 'comments', 'shares', 'saves'}
+    if not isinstance(data, dict):
+        raise PipelineError('A metric-exclusions.json posztazonosítókra képezett objektum legyen.')
+    for key, fields in data.items():
+        if not isinstance(key, str) or ':' not in key or not isinstance(fields, list) or not fields or any(field not in valid for field in fields):
+            raise PipelineError(f'Érvénytelen poszt vagy mérőszám a metric-exclusions.json fájlban: {key}.')
+    return {key: fields for key, fields in data.items() if key in selected}
+
+
+def discover(directory, *, ignore_ads_errors=False):
     """Return inspectable candidates, never automatically assign them to a campaign."""
     candidates = {"ads": [], "posts": [], "sources": [], "warnings": []}
     for source in scan(Path(directory) / "input"):
         if source.kind == "meta_ads":
-            parsed = meta_ads.parse(source.path)
+            try:
+                parsed = meta_ads.parse(source.path)
+            except PipelineError:
+                if not ignore_ads_errors:
+                    raise
+                candidates["warnings"].append(f"{source.path.name}: nem használtuk, mert nem lett hirdetés kiválasztva.")
+                continue
             candidates["sources"].append({"file": source.path.name, "kind": source.kind,
                                           "start": parsed.period[0].isoformat(), "end": parsed.period[1].isoformat()})
             for row in parsed.payload.campaigns:
@@ -105,9 +130,9 @@ def discover(directory):
 def build(directory):
     directory = Path(directory)
     config = load_config(directory)
-    candidates = discover(directory)
     ads_selected = set(config["ads"])
     posts_selected = set(config["posts"])
+    candidates = discover(directory, ignore_ads_errors=not ads_selected)
     known_ads = {row["name"] for row in candidates["ads"]}
     known_posts = {row["key"] for row in candidates["posts"]}
     missing_ads = sorted(ads_selected - known_ads)
@@ -123,7 +148,7 @@ def build(directory):
     content = []
     snapshots = []
     for source in scan(directory / "input"):
-        if source.kind == "meta_ads":
+        if source.kind == "meta_ads" and ads_selected:
             for row in meta_ads.parse(source.path).payload.campaigns:
                 if row.name in ads_selected:
                     ads.append((row, source.path.name))
@@ -208,9 +233,17 @@ def build(directory):
         measured[key] = post
         content_sources[key] = filename
     if snapshots:
-        enriched = zoomsphere_performance.enrich(list(measured.values()), snapshots, warnings)
+        # Campaign selection is explicit: match supplementary metrics strictly
+        # by channel and ID, and include selected stories even when Meta is partial.
+        selected_snapshots = [post for post in snapshots if f'{post.channel}:{post.post_id}' in posts_selected]
+        matched = [post for post in selected_snapshots if (post.channel, post.post_id) in measured]
+        enriched = zoomsphere_performance.enrich(list(measured.values()), matched, warnings)
         measured = {(post.channel, post.post_id): post for post in enriched}
+        unmatched = [post for post in selected_snapshots if (post.channel, post.post_id) not in measured]
+        # Unlike a monthly cohort, explicit campaign selection includes stories.
+        measured.update(zoomsphere_performance.unique_snapshots(unmatched))
         warnings.append("ZoomSphere Performance: a posztpillanatkép nem havi mérési ablak; az elérések nem összegezhetők.")
+    exclusions = metric_exclusions(directory, posts_selected)
     post_detail = []
     seen_posts = {}
     for item, channel, post_id, filename in posts:
@@ -227,18 +260,40 @@ def build(directory):
         monthly[bucket]["posts"] += 1
         metric = measured.get((channel, post_id))
         post_detail.append({
-            "key": key, "channel": channel, "published": item.published.isoformat(),
+            "key": key, "channel": channel, "published": item.published.isoformat(), "include_views": True,
             "caption": item.caption(channel), "permalink": item.permalinks.get(channel, ""),
             "creatives": item.creatives.get(channel) or (metric.creatives if metric else []), "file": filename,
-            "metrics_measured": metric is not None,
-            "reach": metric.reach if metric else None,
-            "views": metric.views if metric else None,
-            "reactions": metric.reactions if metric else None,
-            "comments": metric.comments if metric else None,
-            "shares": metric.shares if metric else None,
-            "saves": metric.saves if metric else None,
+            "metrics_measured": bool(metric and any(
+                getattr(metric, field) is not None and field not in metric.details.get("missing_metrics", [])
+                and field not in metric.details.get("missing_totals", [])
+                for field in ("reach", "views", "reactions", "comments", "shares", "saves")
+            )),
+            "reach": metric.reach if metric and "reach" not in metric.details.get("missing_metrics", []) and "reach" not in metric.details.get("missing_totals", []) else None,
+            "views": metric.views if metric and "views" not in metric.details.get("missing_metrics", []) and "views" not in metric.details.get("missing_totals", []) else None,
+            "reactions": metric.reactions if metric and "reactions" not in metric.details.get("missing_metrics", []) and "reactions" not in metric.details.get("missing_totals", []) else None,
+            "comments": metric.comments if metric and "comments" not in metric.details.get("missing_metrics", []) and "comments" not in metric.details.get("missing_totals", []) else None,
+            "shares": metric.shares if metric and "shares" not in metric.details.get("missing_metrics", []) and "shares" not in metric.details.get("missing_totals", []) else None,
+            "saves": metric.saves if metric and "saves" not in metric.details.get("missing_metrics", []) and "saves" not in metric.details.get("missing_totals", []) else None,
             "details": metric.details if metric else {},
         })
+    for post in post_detail:
+        excluded = exclusions.get(post['key'], [])
+        for field in excluded:
+            post[field] = None
+            post['details'].setdefault('missing_totals', [])
+            if field not in post['details']['missing_totals']:
+                post['details']['missing_totals'].append(field)
+            post['details'].get('organic', {}).pop(field, None)
+            if field == 'views':
+                post['details'].pop('organic_views', None)
+                post['details'].pop('paid_views', None)
+            elif field == 'reach':
+                post['details'].pop('paid_reach', None)
+        if excluded:
+            post['details']['excluded_metrics'] = excluded
+            post['metrics_measured'] = any(post.get(field) is not None for field in ('views', 'reach', 'reactions', 'comments', 'shares', 'saves'))
+    if exclusions:
+        warnings.append('Az eltérő források miatt egyes posztmérőszámokat a metric-exclusions.json alapján kihagytunk; a források változatlanok.')
     # Attach only selected, uniquely matched boosts. Spend is additive across
     # disjoint export windows; unique reach is not.
     linked = defaultdict(list)
@@ -268,9 +323,9 @@ def build(directory):
         "meta": {"type": "campaign", "title": config["title"], "goal": config["goal"],
                  "start": config["start"].isoformat(), "end": config["end"].isoformat(),
                  "variant": config["variant"], "currency": next(iter(currencies), None)},
-        "summary": {"spend": round(sum(row.spend for row, _ in ads), 2),
-                    "impressions": sum(row.impressions for row, _ in ads),
-                    "link_clicks": sum(row.link_clicks for row, _ in ads),
+        "summary": {"spend": round(sum(row.spend for row, _ in ads), 2) if ads else None,
+                    "impressions": sum(row.impressions for row, _ in ads) if ads else None,
+                    "link_clicks": sum(row.link_clicks for row, _ in ads) if ads else None,
                     "ad_rows": len(ads), "posts": len(post_detail),
                     "accuracy": "indicative" if indicative else "export_window",
                     "reach": None, "reach_note": "A különböző hirdetések egyedi elérése nem összeadható."},

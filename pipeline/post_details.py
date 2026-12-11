@@ -78,9 +78,9 @@ def card(post, manual=None, currency=None):
                 'editable': editable and source != 'export', 'money': money}
 
     rows = []
-    if 'organic_views' in details:
+    if 'organic_views' in details or post.get('include_views'):
         rows.append({'field': 'views', 'all': cell('all.views', post.get('views') if measured else None),
-                     'organic': cell('organic.views', details['organic_views'])})
+                     'organic': cell('organic.views', details.get('organic_views'))})
     for field in FIELDS:
         total = cell('all.' + field, post.get(field)
                      if measured and field not in details.get('missing_totals', []) else None)
