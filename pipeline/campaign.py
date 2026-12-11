@@ -59,6 +59,7 @@ def load_config(directory):
             raise PipelineError("Minden megadott KPI-hoz név kell; a KPI-k opcionálisak.")
     return {
         "title": title,
+        "client_name": str(config.get("client_name") or "").strip(),
         "goal": str(config.get("goal") or "").strip(),
         "start": start,
         "end": end,
@@ -335,7 +336,7 @@ def build(directory):
 
     return {
         "manual": load_manual(directory),
-        "meta": {"type": "campaign", "title": config["title"], "goal": config["goal"],
+        "meta": {"type": "campaign", "title": config["title"], "client_name": config["client_name"], "goal": config["goal"],
                  "start": config["start"].isoformat(), "end": config["end"].isoformat(),
                  "variant": config["variant"], "currency": next(iter(currencies), None)},
         "summary": {"spend": round(sum(row.spend for row, _ in ads), 2) if ads else None,

@@ -132,7 +132,7 @@ def test_campaign_cli_discovers_and_writes_json(tmp_path, capsys):
     assert main([str(path), "--out", str(target), "--html", str(html), "--offline"]) == 0
     assert json.loads(target.read_text(encoding="utf-8"))["meta"]["title"] == "Back to School"
     markup = html.read_text(encoding="utf-8")
-    assert "Back to School" in markup and "A manager által megadott célok" in markup
+    assert "Back to School" in markup and "Kiemelt mutatók" in markup
     assert "data:image/svg+xml;base64," in markup
     assert markup.count('class="page') >= 6
 
