@@ -311,3 +311,19 @@ def test_regeneration_preserves_existing_creatives_when_the_remote_image_expires
     scheduler.write_text(scheduler.read_text().replace('creative.jpg', 'another.jpg'))
     assert main([str(path), '--offline']) == 0
     assert 'data:image/jpeg;base64,' not in (path / 'Riport.html').read_text()
+
+
+@pytest.mark.parametrize('language,worked,weak,next_step', [
+    ('hu', 'Mi működött?', 'Mi nem működött?', 'Következő lépések'),
+    ('en', 'What worked?', 'What did not work?', 'Next steps'),
+])
+def test_essentials_keeps_all_three_editable_findings(tmp_path, language, worked, weak, next_step):
+    path = _project(tmp_path, [])
+    cfg = path / 'campaign.yaml'
+    cfg.write_text(cfg.read_text().replace('ads: [BTS Meta]', f'ads: []\n  language: {language}'))
+    narrative = {'executive_summary': 'Summary', 'what_worked': 'Worked',
+                 'what_didnt_work': 'Weaker result', 'next_steps': 'Next'}
+    html = render_campaign(build(path), narrative, cache_dir=path / '.images', fetcher=lambda url: b'', variant='essentials')
+    assert all(x in html for x in (worked, weak, next_step, 'Weaker result'))
+    for key in ('what_worked', 'what_didnt_work', 'next_steps'):
+        assert f'data-campaign-narrative="{key}"' in html

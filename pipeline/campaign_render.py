@@ -12,7 +12,7 @@ from pipeline.errors import NarrativeError
 from pipeline.render import _number
 
 
-NARRATIVE_KEYS = ("executive_summary", "what_worked", "next_steps")
+NARRATIVE_KEYS = ("executive_summary", "what_worked", "what_didnt_work", "next_steps")
 
 
 def check_narrative(narrative):

@@ -47,6 +47,7 @@
   h1 { font-size: clamp(44px, 11vw, 80px); }
   h2 { font-size: clamp(30px, 8vw, 44px); }
   .campaign-grid, .campaign-month-grid, .campaign-post-grid, .campaign-kpi-grid { grid-template-columns: 1fr; }
+  .campaign-insights { grid-template-columns: 1fr !important; }
   .campaign-wide { grid-column: auto; }
   .campaign-table { display: block; width: 100%; overflow-x: auto; table-layout: auto; }
   .campaign-table th, .campaign-table td { min-width: 100px; overflow-wrap: normal; }
@@ -183,12 +184,11 @@
   <div class="eyebrow">06 / INTERPRETATION</div>
   <h2>Executive summary</h2>
   <p class="campaign-narrative{{ ' empty' if not narrative.executive_summary else '' }}" data-campaign-narrative="executive_summary">{{ narrative.executive_summary or 'The executive summary has not been completed.' }}</p>
-  {% if variant == 'full' %}
-  <div class="grid" style="grid-template-columns:1fr 1fr;margin-top:45px">
-    <div class="panel"><h3>What worked?</h3><p class="campaign-narrative{{ ' empty' if not narrative.what_worked else '' }}" style="font-size:18px" data-campaign-narrative="what_worked">{{ narrative.what_worked or 'Awaiting editorial input.' }}</p></div>
-    <div class="panel"><h3>Next steps</h3><p class="campaign-narrative{{ ' empty' if not narrative.next_steps else '' }}" style="font-size:18px" data-campaign-narrative="next_steps">{{ narrative.next_steps or 'Awaiting editorial input.' }}</p></div>
+  <div class="grid campaign-insights" style="grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin-top:32px">
+    <div class="panel"><h3>What worked?</h3><p class="campaign-narrative{{ ' empty' if not narrative.what_worked else '' }}" style="font-size:16px;margin-top:18px" data-campaign-narrative="what_worked">{{ narrative.what_worked or 'Awaiting editorial input.' }}</p></div>
+    <div class="panel"><h3>What did not work?</h3><p class="campaign-narrative{{ ' empty' if not narrative.what_didnt_work else '' }}" style="font-size:16px;margin-top:18px" data-campaign-narrative="what_didnt_work">{{ narrative.what_didnt_work or 'Awaiting editorial input.' }}</p></div>
+    <div class="panel"><h3>Next steps</h3><p class="campaign-narrative{{ ' empty' if not narrative.next_steps else '' }}" style="font-size:16px;margin-top:18px" data-campaign-narrative="next_steps">{{ narrative.next_steps or 'Awaiting editorial input.' }}</p></div>
   </div>
-  {% endif %}
   <div class="campaign-footer">HELLO AGENCY</div>
 </section>
 
