@@ -293,3 +293,21 @@ def test_english_campaign_regeneration_keeps_translated_caption_and_manual_revie
     assert main([str(path), '--offline']) == 0
     assert 'Stale translation' not in (path / 'Riport.html').read_text()
     assert 'Iskolakezdés' in (path / 'Riport.html').read_text()
+
+
+def test_regeneration_preserves_existing_creatives_when_the_remote_image_expires(tmp_path):
+    path = _project(tmp_path, [])
+    cfg = path / 'campaign.yaml'
+    cfg.write_text(cfg.read_text().replace('ads: [BTS Meta]', 'ads: []'))
+    scheduler = path / 'input' / 'scheduler.csv'
+    scheduler.write_text(scheduler.read_text().replace('FacebookPublicPermalinks', 'FacebookPublicPermalinks,FacebookImages').replace('https://facebook.com/200', 'https://facebook.com/200,https://example.test/creative.jpg'))
+    data = build(path)
+    buf = io.BytesIO(); Image.new('RGB', (32, 24), 'blue').save(buf, format='PNG')
+    old = render_campaign(data, cache_dir=tmp_path / 'old-cache', fetcher=lambda url: buf.getvalue())
+    (path / 'Riport.html').write_text(old)
+    (path / 'report_data.json').write_text(json.dumps(data))
+    assert main([str(path), '--offline']) == 0
+    assert 'data:image/jpeg;base64,' in (path / 'Riport.html').read_text()
+    scheduler.write_text(scheduler.read_text().replace('creative.jpg', 'another.jpg'))
+    assert main([str(path), '--offline']) == 0
+    assert 'data:image/jpeg;base64,' not in (path / 'Riport.html').read_text()

@@ -1,7 +1,9 @@
 """Standalone campaign inventory and deterministic calculation entry point."""
 
 import argparse
+import html as html_module
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -10,6 +12,25 @@ from pipeline.campaign_render import render_campaign
 from pipeline import images
 from pipeline.errors import PipelineError
 from pipeline.textio import force_utf8_output
+
+
+def existing_creatives(directory, result):
+    """Reuse a previous embedded image only for the same post and source URLs."""
+    try:
+        old = json.loads((directory / 'report_data.json').read_text(encoding='utf-8'))
+        html = (directory / 'Riport.html').read_text(encoding='utf-8')
+    except (OSError, ValueError):
+        return {}
+    previous = {p['key']: p for p in old.get('posts', []) if isinstance(p, dict) and 'key' in p}
+    current = {p['key']: p for p in result['posts']}
+    found = {}
+    pattern = r'<img\s+data-campaign-post="([^"]+)"\s+src="(data:image/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+)"'
+    for key, uri in re.findall(pattern, html):
+        key = html_module.unescape(key)
+        old_post, new_post = previous.get(key), current.get(key)
+        if old_post and new_post and old_post.get('creatives') == new_post.get('creatives') and old_post.get('permalink') == new_post.get('permalink'):
+            found[key] = uri
+    return found
 
 
 def main(argv=None):
@@ -46,7 +67,8 @@ def main(argv=None):
             raise PipelineError('A caption-translations.json formátuma hibás.')
         html = render_campaign(result, narrative, cache_dir=directory / ".image-cache",
                                fetcher=(lambda url: b"") if args.offline else images.fetch,
-                               variant=args.variant, caption_translations=translations)
+                               variant=args.variant, caption_translations=translations,
+                               existing_images=existing_creatives(directory, result))
     except (PipelineError, ValueError) as error:
         print(f"HIBA: {error}", file=sys.stderr)
         return 1

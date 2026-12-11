@@ -50,7 +50,7 @@ def _english_warning(value):
     return 'Source note (original): ' + value
 
 
-def render_campaign(data, narrative=None, cache_dir=None, fetcher=images.fetch, variant=None, caption_translations=None):
+def render_campaign(data, narrative=None, cache_dir=None, fetcher=images.fetch, variant=None, caption_translations=None, existing_images=None):
     narrative = check_narrative(narrative)
     selected_variant = variant or data["meta"]["variant"]
     if selected_variant not in ("full", "essentials"):
@@ -76,9 +76,12 @@ def render_campaign(data, narrative=None, cache_dir=None, fetcher=images.fetch, 
             else:
                 stale_translations.append(row['key'])
         row['detail_card'] = post_card(row, data.get('manual'), data['meta'].get('currency'))
-        row["image"], row["creative_recovery"] = images.thumbnail(
-            row.get("creatives"), row.get("permalink", ""), cache, fetcher
-        )
+        if row.get('key') in (existing_images or {}):
+            row['image'], row['creative_recovery'] = existing_images[row['key']], 'existing embedded creative'
+        else:
+            row["image"], row["creative_recovery"] = images.thumbnail(
+                row.get("creatives"), row.get("permalink", ""), cache, fetcher
+            )
         rendered_posts.append(row)
     ad_rows = data["ads"] if selected_variant == "full" else data["ads"][:5]
     monthly = [{"month": month, **values} for month, values in data["monthly"].items()]
